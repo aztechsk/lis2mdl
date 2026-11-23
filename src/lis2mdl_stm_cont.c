@@ -49,7 +49,11 @@
 #error "LIS2MDL_OFFSET_CANC must be 0 or 1"
 #endif
 
-#define RESET_STM_TMO_MS 5000U
+#ifndef LIS2MDL_RESET_STM_TMO_MS
+#error "LIS2MDL_RESET_STM_TMO_MS not defined; define it in sysconf.h"
+#elif LIS2MDL_RESET_STM_TMO_MS == 0
+#error "LIS2MDL_RESET_STM_TMO_MS must be greater than zero"
+#endif
 #define WAIT_INTR_TMO_MS 250U
 #if LIS2MDL_REPORT_FN == 1
 #define LIS2MDL_REPORT_BUF_SIZE \
@@ -76,6 +80,11 @@ static struct {
 	unsigned int intr_pin_low_cnt;
 	unsigned int intr_no_data_cnt;
 	unsigned int stm_rst_cnt;
+	unsigned int sw_reset_err_cnt;
+	unsigned int cfg_err_cnt;
+	unsigned int stat_err_cnt;
+	unsigned int mag_err_cnt;
+	unsigned int temp_err_cnt;
 #if LIS2MDL_REPORT_FN == 1
 	unsigned int report_fn_err_cnt;
 #endif
@@ -150,6 +159,7 @@ static gfp_t state_sw_reset(void)
 
 	ret = lis2mdl_soft_reset(lis);
 	if (ret) {
+		stats.sw_reset_err_cnt++;
 		msg(INF, "LIS2MDL: Soft reset error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -186,6 +196,7 @@ static gfp_t state_chip_config(void)
 	    LIS2MDL_CFG_A_MD(LIS2MDL_CFG_A_MD_IDLE);
 	ret = lis2mdl_write_cfg_r(lis, LIS2MDL_CFG_R_A, r, LIS2MDL_WRITE_VERIFY_YES);
 	if (ret) {
+		stats.cfg_err_cnt++;
 		msg(INF, "LIS2MDL: CFG_R_A write error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -193,12 +204,14 @@ static gfp_t state_chip_config(void)
 	    (LIS2MDL_OFFSET_CANC ? LIS2MDL_CFG_B_OFF_CANC : 0);
 	ret = lis2mdl_write_cfg_r(lis, LIS2MDL_CFG_R_B, r, LIS2MDL_WRITE_VERIFY_YES);
 	if (ret) {
+		stats.cfg_err_cnt++;
 		msg(INF, "LIS2MDL: CFG_R_B write error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
 	r = LIS2MDL_CFG_C_BDU | LIS2MDL_CFG_C_DRDY_ON_PIN;
 	ret = lis2mdl_write_cfg_r(lis, LIS2MDL_CFG_R_C, r, LIS2MDL_WRITE_VERIFY_YES);
 	if (ret) {
+		stats.cfg_err_cnt++;
 		msg(INF, "LIS2MDL: CFG_R_C write error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -214,6 +227,7 @@ static gfp_t state_verify_chip_config(void)
 
 	ret = lis2mdl_verify_cfg_rgs(lis);
 	if (ret) {
+		stats.cfg_err_cnt++;
 		msg(INF, "LIS2MDL: verify_cfg_rgs() error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -232,16 +246,19 @@ static gfp_t state_measure_start(void)
 
 	ret = lis2mdl_stat(lis, &stat);
 	if (ret) {
+		stats.stat_err_cnt++;
 		msg(INF, "LIS2MDL: stat() error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
 	ret = lis2mdl_read_mag(lis, &mag_data);
 	if (ret) {
+		stats.mag_err_cnt++;
 		msg(INF, "LIS2MDL: read_mag() error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
 	ret = lis2mdl_read_temp(lis, &temp);
 	if (ret) {
+		stats.temp_err_cnt++;
 		msg(INF, "LIS2MDL: read_temp() error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -252,6 +269,7 @@ static gfp_t state_measure_start(void)
 	if (ret) {
 		gpio_hal_intr_disable(LIS2MDL_INT_CONT, LIS2MDL_INT_PIN);
 		xSemaphoreTake(isr_sig, 0);
+		stats.cfg_err_cnt++;
 		msg(INF, "LIS2MDL: CFG_R_A continuous mode error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -280,6 +298,7 @@ static gfp_t state_wait_intr(void)
 	}
 	ret = lis2mdl_stat(lis, &stat);
 	if (ret) {
+		stats.stat_err_cnt++;
 		msg(INF, "LIS2MDL: stat() error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -311,20 +330,24 @@ static gfp_t state_get_data(void)
 
 	ret = lis2mdl_read_cfg_r(lis, LIS2MDL_CFG_R_A, &r);
 	if (ret) {
+		stats.cfg_err_cnt++;
 		msg(INF, "LIS2MDL: CFG_R_A read error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
 	if (r != lis->cfg_r_a) {
+		stats.cfg_err_cnt++;
 		msg(INF, "LIS2MDL: unexpected CFG_R_A in continuous mode\n");
 		return ((gfp_t) state_error);
 	}
 	ret = lis2mdl_read_mag(lis, &mag_data);
 	if (ret) {
+		stats.mag_err_cnt++;
 		msg(INF, "LIS2MDL: read_mag() error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
 	ret = lis2mdl_read_temp(lis, &temp);
 	if (ret) {
+		stats.temp_err_cnt++;
 		msg(INF, "LIS2MDL: read_temp() error (%s)\n", hwerr_str(ret));
 		return ((gfp_t) state_error);
 	}
@@ -358,7 +381,7 @@ static gfp_t state_error(void)
 	gpio_hal_intr_disable(LIS2MDL_INT_CONT, LIS2MDL_INT_PIN);
 	xSemaphoreTake(isr_sig, 0);
 	msg(INF, "LIS2MDL: resetting state machine after error\n");
-	vTaskDelay(ms_to_os_ticks(RESET_STM_TMO_MS));
+	vTaskDelay(ms_to_os_ticks(LIS2MDL_RESET_STM_TMO_MS));
 	stats.stm_rst_cnt++;
 	return ((gfp_t) state_sw_reset);
 }
@@ -507,6 +530,9 @@ static void cmd_liss(void)
 #if LIS2MDL_REPORT_SAMPLE_FN == 1
 	msg(INF, "LIS2MDL cnt: sample_fn_err=%u\n", stats.sample_fn_err_cnt);
 #endif
+	msg(INF, "LIS2MDL STM err: sw_reset=%u cfg=%u stat=%u mag=%u temp=%u\n",
+	    stats.sw_reset_err_cnt, stats.cfg_err_cnt, stats.stat_err_cnt,
+	    stats.mag_err_cnt, stats.temp_err_cnt);
 	vTaskPrioritySet(NULL, pr);
 }
 #endif

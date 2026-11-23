@@ -37,8 +37,9 @@
  * and absence of data-overrun flags (ZYXOV/XOV/YOV/ZOV). On success it checks
  * the automatic transition to CFG_REG_A = 0x83 (idle), reads X/Y/Z and
  * temperature, and optionally reports them. Sensor or transfer errors and
- * interrupt-wait timeouts restart the state machine after a fixed 5000 ms
- * delay. The "liss" command prints acquisition/interrupt statistics.
+ * interrupt-wait timeouts restart the state machine after
+ * LIS2MDL_RESET_STM_TMO_MS ms. The "liss" command prints
+ * acquisition/interrupt statistics.
  *
  * @par Build-time settings in sysconf.h
  * - LIS2MDL_SENSOR_MODE: select LIS2MDL_INTR_MODE to build this module;
@@ -47,6 +48,8 @@
  *   state machine always uses I2C/TWI0, not SPI.
  * - LIS2MDL_TASK_PRIO: FreeRTOS acquisition task priority.
  * - LIS2MDL_TASK_STACK_SIZE: FreeRTOS task stack depth (StackType_t units).
+ * - LIS2MDL_RESET_STM_TMO_MS: required error-recovery delay in ms (>0);
+ *   no driver default.
  * - LIS2MDL_MEASURE_PERIOD_MS: interval between measurement triggers in ms,
  *   scheduled with vTaskDelayUntil().
  * - LIS2MDL_LPF: 0 disables the sensor digital low-pass filter (default);
@@ -103,7 +106,7 @@
  * task. The task resets the sensor, configures the active-high DRDY GPIO
  * and sensor registers, then periodically starts single measurements. The
  * GPIO ISR signals the task, which reads and reports the measurement.
- * On failure it waits 5 seconds before restarting its reset sequence.
+ * On failure it waits LIS2MDL_RESET_STM_TMO_MS ms before restarting its reset sequence.
  *
  * @pre TWI0 and the GPIO/interrupt backend are initialized and the board
  *      provides LIS2MDL_INT_CONT and LIS2MDL_INT_PIN; FreeRTOS resources

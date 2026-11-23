@@ -43,7 +43,7 @@
  * re-enables the GPIO interrupt for the next sample. Reports and callbacks
  * run in task context. DRDY waits have a fixed 250 ms timeout, allowing
  * more than two nominal 100 ms sample periods. Errors and timeouts cause a
- * reset/reconfiguration attempt after a 5000 ms delay.
+ * reset/reconfiguration attempt after LIS2MDL_RESET_STM_TMO_MS ms.
  *
  * @par Build-time settings in sysconf.h
  * - LIS2MDL_CONT_MODE: value 3, selected through LIS2MDL_SENSOR_MODE.
@@ -51,6 +51,8 @@
  *   state machine always uses I2C/TWI0, not SPI.
  * - LIS2MDL_TASK_PRIO: FreeRTOS acquisition task priority.
  * - LIS2MDL_TASK_STACK_SIZE: FreeRTOS task stack depth (StackType_t units).
+ * - LIS2MDL_RESET_STM_TMO_MS: required error-recovery delay in ms (>0);
+ *   no driver default.
  * - LIS2MDL_LPF: 0 disables the digital low-pass filter; 1 enables it.
  * - LIS2MDL_OFFSET_CANC: 0 disables sensor offset cancellation; 1 enables
  *   automatic offset cancellation in continuous mode. Independent of LPF.
@@ -104,7 +106,7 @@
  * diagnostic command, creates a binary semaphore and a FreeRTOS task. The
  * task resets the sensor, configures active-high DRDY, and starts continuous
  * measurements. Each DRDY event results in one attempted data read and report.
- * On failure it disables the interrupt and retries initialization after 5 s.
+ * On failure it disables the interrupt and retries initialization after LIS2MDL_RESET_STM_TMO_MS ms.
  *
  * @pre TWI0 and the GPIO/interrupt backend are initialized and the board
  *      provides LIS2MDL_INT_CONT and LIS2MDL_INT_PIN; FreeRTOS resources

@@ -162,6 +162,7 @@ firmware; this repository does not supply a complete `sysconf.h`.
 | Setting | Register polling | Single IRQ | Continuous | Meaning |
 | --- | :---: | :---: | :---: | --- |
 | `LIS2MDL_SENSOR_MODE` | yes | yes | yes | Select **one** of the three STM modes |
+| `LIS2MDL_RESET_STM_TMO_MS` | yes | yes | yes | Required recovery delay after an STM error (ms, >0; no default) |
 | `LIS2MDL_MEASURE_PERIOD_MS` | yes | yes | - | Interval between software-triggered conversions (ms) |
 | `LIS2MDL_STATE_MEASURE_MS` | yes | - | - | Delay before status polling (ms) |
 | `LIS2MDL_WAITRES_TMO_MS` | yes | - | - | Timeout after the initial delay, while polling (ms) |
@@ -261,14 +262,22 @@ Applications needing these facilities must implement them at the client level.
 
 All three modes reject bus/configuration failures and data-overrun flags;
 the single and continuous interrupt modes also validate DRDY signaling.
-An acquisition error or timeout stops normal reporting, waits approximately
-5 seconds and attempts to reset and reconfigure the sensor. Hard-iron offsets
+An acquisition error or timeout stops normal reporting, waits
+`LIS2MDL_RESET_STM_TMO_MS` milliseconds and attempts to reset and
+reconfigure the sensor. The setting is required in `sysconf.h`; omitting it
+or setting it to zero causes a compile-time error. Hard-iron offsets
 are reapplied during reset when enabled. There is no report callback for
 failed measurements and no guaranteed reporting cadence during recovery.
 
 The `liss` command prints mode-specific counters, including successful reads,
 overruns, timeouts and state-machine resets; interrupt modes also track DRDY
 anomalies. Text and binary callback failures have independent counters when enabled.
+The additional `LIS2MDL STM err` line counts fatal recovery reasons not already
+covered by these counters: `sw_reset` (reset failure), `cfg` (configuration
+failure or mismatch), `stat` (status-read failure), `mag` (magnetic-data
+read failure) and `temp` (temperature-read failure). Each fatal path
+increments exactly one reason counter. `stm_rst` increments after the
+configured recovery delay, so it can temporarily lag behind the reasons.
 The report number advances on successful reads, not failed conversions;
 errors and recovery pauses can occur without any sequence gap. It is not a
 hardware sample counter or timing measurement. Applications requiring

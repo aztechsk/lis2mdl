@@ -34,7 +34,7 @@
  * at 2 ms intervals.
  * The polling timeout starts after the initial wait. Data-overrun status
  * (ZYXOV/XOV/YOV/ZOV), transfer errors or timeout cause a state-machine
- * restart after a fixed 5000 ms delay. On success it verifies the automatic
+ * restart after LIS2MDL_RESET_STM_TMO_MS ms. On success it verifies the automatic
  * transition to CFG_REG_A = 0x83 (idle), reads X/Y/Z and temperature, and
  * optionally reports them. The "liss" command prints acquisition statistics.
  *
@@ -45,6 +45,8 @@
  *   state machine always uses I2C/TWI0, not SPI.
  * - LIS2MDL_TASK_PRIO: FreeRTOS acquisition task priority.
  * - LIS2MDL_TASK_STACK_SIZE: FreeRTOS task stack depth (StackType_t units).
+ * - LIS2MDL_RESET_STM_TMO_MS: required error-recovery delay in ms (>0);
+ *   no driver default.
  * - LIS2MDL_MEASURE_PERIOD_MS: interval between measurement triggers in ms,
  *   scheduled with vTaskDelayUntil().
  * - LIS2MDL_LPF: 0 disables the sensor digital low-pass filter (default);
@@ -102,7 +104,7 @@
  * diagnostic command and creates the LIS2MDL FreeRTOS task. The task resets
  * and configures the sensor, starts single measurements periodically, polls
  * STATUS_REG for ZYXDA, then reads and reports magnetic and temperature data.
- * On failure it waits 5 seconds before restarting its reset sequence.
+ * On failure it waits LIS2MDL_RESET_STM_TMO_MS ms before restarting its reset sequence.
  *
  * @pre TWI0 and required project services are initialized; FreeRTOS task
  *      and optional report-buffer allocation must be available.
