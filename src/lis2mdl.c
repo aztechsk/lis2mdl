@@ -184,7 +184,7 @@ int lis2mdl_read_temp(lis2mdl lis, int16_t *temp)
  */
 int lis2mdl_read_cfg_r(lis2mdl lis, enum lis2mdl_cfg_r r, uint8_t *v)
 {
-	enum lis2mdl_reg_adr rga = LIS2MDL_CFG_A_REG;
+	enum lis2mdl_reg_adr rga;
 
 	switch (r) {
 	case LIS2MDL_CFG_R_A :
@@ -198,7 +198,6 @@ int lis2mdl_read_cfg_r(lis2mdl lis, enum lis2mdl_cfg_r r, uint8_t *v)
 		break;
 	default :
 		crit_err_exit(BAD_PARAMETER);
-		break;
 	}
 	return (lis2mdl_reg_read(lis, rga, v, 1));
 }
@@ -209,7 +208,7 @@ int lis2mdl_read_cfg_r(lis2mdl lis, enum lis2mdl_cfg_r r, uint8_t *v)
 int lis2mdl_write_cfg_r(lis2mdl lis, enum lis2mdl_cfg_r r, uint8_t v, enum lis2mdl_verify_write ver)
 {
 	int ret;
-	enum lis2mdl_reg_adr rga = LIS2MDL_CFG_A_REG;
+	enum lis2mdl_reg_adr rga;
 	uint8_t rb;
 
 	switch (r) {
@@ -224,7 +223,6 @@ int lis2mdl_write_cfg_r(lis2mdl lis, enum lis2mdl_cfg_r r, uint8_t v, enum lis2m
 		break;
 	default :
 		crit_err_exit(BAD_PARAMETER);
-		break;
 	}
 	if ((ret = lis2mdl_reg_write(lis, rga, &v, 1, TRUE))) {
 		return (ret);
